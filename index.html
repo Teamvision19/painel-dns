@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Painel de Controlo DNS</title>
+  <style>
+    body { font-family: sans-serif; background: #0f172a; color: #f8fafc; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+    .card { background: #1e293b; padding: 28px; border-radius: 12px; width: 100%; max-width: 380px; box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
+    h2 { margin-top: 0; font-size: 20px; text-align: center; }
+    label { display: block; margin: 14px 0 6px; font-size: 13px; color: #94a3b8; }
+    input { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #fff; box-sizing: border-box; font-size: 14px; }
+    button { width: 100%; padding: 12px; margin-top: 20px; border: none; border-radius: 8px; background: #3b82f6; color: #fff; font-weight: bold; font-size: 15px; cursor: pointer; }
+    button:hover { background: #2563eb; }
+    .msg { margin-top: 14px; text-align: center; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Gestão de DNS - APK</h2>
+    <label>Senha de Administrador</label>
+    <input type="password" id="pin" placeholder="Introduz a tua senha">
+    <label>Endereço DNS Atual</label>
+    <input type="text" id="dns" placeholder="http://seu-dns.com:8080">
+    <button onclick="guardarDns()">Guardar Novo DNS</button>
+    <div class="msg" id="status"></div>
+  </div>
+
+  <script>
+    const PROJECT_ID = 'kniqdtosmliiuxekwtpl';
+    const API_KEY = 'sb_publishable_Et0xW5FaUMXH3jHy1FoxzA_-4uUq21D';
+    const SENHA_ADMIN = 'Douro2026'; // Podes alterar esta senha para a que quiseres
+    const BASE_URL = 'https://' + PROJECT_ID + '.supabase.co/rest/v1/configuracao';
+
+    async function carregarAtual() {
+      const res = await fetch(BASE_URL + '?select=id,dns_url&limit=1', {
+        headers: { 'apikey': API_KEY, 'Authorization': 'Bearer ' + API_KEY }
+      });
+      const data = await res.json();
+      if (data && data.length > 0) {
+        document.getElementById('dns').value = data[0].dns_url || '';
+        window.rowId = data[0].id;
+      }
+    }
+
+    async function guardarDns() {
+      const pin = document.getElementById('pin').value;
+      const novoDns = document.getElementById('dns').value.trim();
+      const status = document.getElementById('status');
+
+      if (pin !== SENHA_ADMIN) {
+        status.style.color = '#f87171';
+        status.innerText = 'Senha incorreta.';
+        return;
+      }
+      if (!novoDns) {
+        status.style.color = '#f87171';
+        status.innerText = 'Escreve um DNS válido.';
+        return;
+      }
+
+      status.style.color = '#94a3b8';
+      status.innerText = 'A guardar...';
+
+      const res = await fetch(BASE_URL + '?id=eq.' + window.rowId, {
+        method: 'PATCH',
+        headers: {
+          'apikey': API_KEY,
+          'Authorization': 'Bearer ' + API_KEY,
+          'Content-Type': 'application/json',
+          'Prefer': 'return=minimal'
+        },
+        body: JSON.stringify({ dns_url: novoDns })
+      });
+
+      if (res.ok) {
+        status.style.color = '#4ade80';
+        status.innerText = 'DNS atualizado com sucesso!';
+      } else {
+        status.style.color = '#f87171';
+        status.innerText = 'Erro ao atualizar. Verifica o RLS no Supabase.';
+      }
+    }
+
+    carregarAtual();
+  </script>
+</body>
+</html>
