@@ -3,62 +3,93 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Painel de Controlo DNS</title>
+  <title>Painel de Controlo - Douro Digital TV</title>
   <style>
-    body { font-family: sans-serif; background: #0f172a; color: #f8fafc; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
-    .card { background: #1e293b; padding: 28px; border-radius: 12px; width: 100%; max-width: 380px; box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
-    h2 { margin-top: 0; font-size: 20px; text-align: center; }
-    label { display: block; margin: 14px 0 6px; font-size: 13px; color: #94a3b8; }
-    input { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #fff; box-sizing: border-box; font-size: 14px; }
-    button { width: 100%; padding: 12px; margin-top: 20px; border: none; border-radius: 8px; background: #3b82f6; color: #fff; font-weight: bold; font-size: 15px; cursor: pointer; }
+    body { font-family: sans-serif; background: #0f172a; color: #f8fafc; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 16px; box-sizing: border-box; }
+    .card { background: #1e293b; padding: 26px; border-radius: 12px; width: 100%; max-width: 400px; box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
+    h2 { margin-top: 0; font-size: 20px; text-align: center; color: #38bdf8; }
+    h3 { margin: 22px 0 8px; font-size: 16px; border-top: 1px solid #334155; padding-top: 16px; }
+    label { display: block; margin: 12px 0 6px; font-size: 13px; color: #94a3b8; }
+    input, select, textarea { width: 100%; padding: 11px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #fff; box-sizing: border-box; font-size: 14px; font-family: inherit; }
+    button { width: 100%; padding: 12px; margin-top: 16px; border: none; border-radius: 8px; background: #3b82f6; color: #fff; font-weight: bold; font-size: 15px; cursor: pointer; }
     button:hover { background: #2563eb; }
-    .msg { margin-top: 14px; text-align: center; font-size: 14px; }
+    .btn-msg { background: #10b981; }
+    .btn-msg:hover { background: #059669; }
+    .btn-clear { background: #64748b; margin-top: 8px; }
+    .msg { margin-top: 14px; text-align: center; font-size: 14px; font-weight: bold; }
   </style>
 </head>
 <body>
   <div class="card">
-    <h2>Gestão de DNS - APK</h2>
+    <h2>Douro Digital TV - Gestão</h2>
+
     <label>Senha de Administrador</label>
     <input type="password" id="pin" placeholder="Introduz a tua senha">
+
+    <h3>1. Configuração de DNS</h3>
     <label>Endereço DNS Atual</label>
     <input type="text" id="dns" placeholder="http://seu-dns.com:8080">
     <button onclick="guardarDns()">Guardar Novo DNS</button>
+
+    <h3>2. Mensagem para a APK</h3>
+    <label>Destinatário</label>
+    <select id="tipoDest" onchange="toggleUser()">
+      <option value="TODOS">Mensagem Geral (Todos os Users)</option>
+      <option value="INDIVIDUAL">Mensagem Individual (User Específico)</option>
+    </select>
+
+    <div id="boxUser" style="display: none;">
+      <label>Nome do Utilizador (Username IPTV)</label>
+      <input type="text" id="userAlvo" placeholder="Ex: Teste726">
+    </div>
+
+    <label>Texto da Mensagem</label>
+    <textarea id="textoMsg" rows="3" placeholder="Escreve o aviso que vai aparecer na TV..."></textarea>
+    <button class="btn-msg" onclick="guardarMsg(false)">Enviar Mensagem</button>
+    <button class="btn-clear" onclick="guardarMsg(true)">Limpar / Apagar Mensagem Ativa</button>
+
     <div class="msg" id="status"></div>
   </div>
 
-    <script>
+  <script>
     const PROJECT_ID = 'kniqdtosmliiuxekwtpl';
     const API_KEY = 'sb_publishable_Et0xW5FaUMXH3jHy1FoxzA_-4uUq21D';
     const SENHA_ADMIN = 'Douro2026';
     const BASE_URL = 'https://' + PROJECT_ID + '.supabase.co/rest/v1/configuracao';
 
+    function toggleUser() {
+      const tipo = document.getElementById('tipoDest').value;
+      document.getElementById('boxUser').style.display = tipo === 'INDIVIDUAL' ? 'block' : 'none';
+    }
+
     async function carregarAtual() {
-      const res = await fetch(BASE_URL + '?select=dns_url&limit=1', {
+      const res = await fetch(BASE_URL + '?select=dns_url,mensagem,destinatario&limit=1', {
         headers: { 'apikey': API_KEY, 'Authorization': 'Bearer ' + API_KEY }
       });
       const data = await res.json();
       if (data && data.length > 0) {
         window.dnsAntigo = data[0].dns_url || '';
         document.getElementById('dns').value = window.dnsAntigo;
+        document.getElementById('textoMsg').value = data[0].mensagem || '';
+        const dest = data[0].destinatario || 'TODOS';
+        if (dest === 'TODOS') {
+          document.getElementById('tipoDest').value = 'TODOS';
+        } else {
+          document.getElementById('tipoDest').value = 'INDIVIDUAL';
+          document.getElementById('userAlvo').value = dest;
+        }
+        toggleUser();
       }
     }
 
-    async function guardarDns() {
+    async function patchSupabase(payload, okText) {
       const pin = document.getElementById('pin').value;
-      const novoDns = document.getElementById('dns').value.trim();
       const status = document.getElementById('status');
-
       if (pin !== SENHA_ADMIN) {
         status.style.color = '#f87171';
         status.innerText = 'Senha incorreta.';
-        return;
+        return false;
       }
-      if (!novoDns) {
-        status.style.color = '#f87171';
-        status.innerText = 'Escreve um DNS válido.';
-        return;
-      }
-
       status.style.color = '#94a3b8';
       status.innerText = 'A guardar...';
 
@@ -74,18 +105,47 @@
           'Content-Type': 'application/json',
           'Prefer': 'return=minimal'
         },
-        body: JSON.stringify({ dns_url: novoDns })
+        body: JSON.stringify(payload)
       });
 
       if (res.ok) {
-        window.dnsAntigo = novoDns;
+        if (payload.dns_url) window.dnsAntigo = payload.dns_url;
         status.style.color = '#4ade80';
-        status.innerText = 'DNS atualizado com sucesso!';
+        status.innerText = okText;
+        return true;
       } else {
-        const err = await res.text();
         status.style.color = '#f87171';
-        status.innerText = 'Erro (' + res.status + '): ' + err;
+        status.innerText = 'Erro (' + res.status + ') ao guardar.';
+        return false;
       }
+    }
+
+    function guardarDns() {
+      const novoDns = document.getElementById('dns').value.trim();
+      if (!novoDns) return;
+      patchSupabase({ dns_url: novoDns }, 'DNS atualizado com sucesso!');
+    }
+
+    function guardarMsg(limpar) {
+      if (limpar) {
+        document.getElementById('textoMsg').value = '';
+        patchSupabase({ mensagem: '', destinatario: 'TODOS' }, 'Mensagem removida!');
+        return;
+      }
+      const tipo = document.getElementById('tipoDest').value;
+      const user = document.getElementById('userAlvo').value.trim();
+      const texto = document.getElementById('textoMsg').value.trim();
+
+      if (tipo === 'INDIVIDUAL' && !user) {
+        document.getElementById('status').style.color = '#f87171';
+        document.getElementById('status').innerText = 'Escreve o Username do cliente.';
+        return;
+      }
+      const destFinal = tipo === 'TODOS' ? 'TODOS' : user;
+      patchSupabase(
+        { mensagem: texto, destinatario: destFinal },
+        tipo === 'TODOS' ? 'Mensagem geral enviada!' : 'Mensagem enviada para ' + user + '!'
+      );
     }
 
     carregarAtual();
