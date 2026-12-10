@@ -26,20 +26,20 @@
     <div class="msg" id="status"></div>
   </div>
 
-  <script>
+    <script>
     const PROJECT_ID = 'kniqdtosmliiuxekwtpl';
     const API_KEY = 'sb_publishable_Et0xW5FaUMXH3jHy1FoxzA_-4uUq21D';
-    const SENHA_ADMIN = 'Douro2026'; // Podes alterar esta senha para a que quiseres
+    const SENHA_ADMIN = 'Douro2026';
     const BASE_URL = 'https://' + PROJECT_ID + '.supabase.co/rest/v1/configuracao';
 
     async function carregarAtual() {
-      const res = await fetch(BASE_URL + '?select=id,dns_url&limit=1', {
+      const res = await fetch(BASE_URL + '?select=dns_url&limit=1', {
         headers: { 'apikey': API_KEY, 'Authorization': 'Bearer ' + API_KEY }
       });
       const data = await res.json();
       if (data && data.length > 0) {
-        document.getElementById('dns').value = data[0].dns_url || '';
-        window.rowId = data[0].id;
+        window.dnsAntigo = data[0].dns_url || '';
+        document.getElementById('dns').value = window.dnsAntigo;
       }
     }
 
@@ -62,7 +62,11 @@
       status.style.color = '#94a3b8';
       status.innerText = 'A guardar...';
 
-      const res = await fetch(BASE_URL + '?id=eq.' + window.rowId, {
+      const filtro = window.dnsAntigo
+        ? '?dns_url=eq.' + encodeURIComponent(window.dnsAntigo)
+        : '?dns_url=not.is.null';
+
+      const res = await fetch(BASE_URL + filtro, {
         method: 'PATCH',
         headers: {
           'apikey': API_KEY,
@@ -74,11 +78,13 @@
       });
 
       if (res.ok) {
+        window.dnsAntigo = novoDns;
         status.style.color = '#4ade80';
         status.innerText = 'DNS atualizado com sucesso!';
       } else {
+        const err = await res.text();
         status.style.color = '#f87171';
-        status.innerText = 'Erro ao atualizar. Verifica o RLS no Supabase.';
+        status.innerText = 'Erro (' + res.status + '): ' + err;
       }
     }
 
